@@ -161,3 +161,71 @@ def register(mcp):
             params.append(f"agent_id={urllib.parse.quote(agent_id)}")
         qs = "?" + "&".join(params)
         return _api_call("GET", f"/api/teams/{resolved}/activities{qs}")
+
+    @mcp.tool()
+    def agent_template_sync(
+        source_dir: str = "",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Sync agent templates from a source directory to ~/.claude/agents/.
+
+        Enables dynamic agent discovery: drop new .md files into plugin/agents/
+        (or any directory) and call this tool to make them available without reinstalling.
+
+        Args:
+            source_dir: Directory containing .md agent templates.
+                        Defaults to the project's plugin/agents/ directory.
+            dry_run: If True, report what would be synced without copying.
+
+        Returns:
+            synced: List of template names that were copied/updated
+            skipped: List of template names that were already up to date
+            errors: Any errors encountered
+            total: Total templates found
+        """
+        import shutil
+        from pathlib import Path
+
+        # Resolve source directory
+        if source_dir:
+            src_path = Path(source_dir).expanduser()
+        else:
+            # Auto-detect: look for plugin/agents/ relative to the OS install
+            candidates = [
+                Path.home() / ".claude" / "plugins" / "ai-team-os" / "plugin" / "agents",
+                Path(__file__).parents[4] / "plugin" / "agents",  # dev mode
+            ]
+            src_path = next((p for p in candidates if p.exists()), None)
+            if src_path is None:
+                return {"error": "Could not find agent templates directory. Pass source_dir explicitly.", "synced": [], "skipped": [], "errors": [], "total": 0}
+
+        dest_path = Path.home() / ".claude" / "agents"
+        dest_path.mkdir(parents=True, exist_ok=True)
+
+        synced, skipped, errors = [], [], []
+
+        for template_file in src_path.glob("*.md"):
+            dest_file = dest_path / template_file.name
+            try:
+                src_mtime = template_file.stat().st_mtime
+                needs_copy = not dest_file.exists() or dest_file.stat().st_mtime < src_mtime
+
+                if needs_copy and not dry_run:
+                    shutil.copy2(template_file, dest_file)
+                    synced.append(template_file.stem)
+                elif needs_copy:
+                    synced.append(template_file.stem)  # dry run: report what would sync
+                else:
+                    skipped.append(template_file.stem)
+            except Exception as e:
+                errors.append({"file": template_file.name, "error": str(e)})
+
+        return {
+            "synced": synced,
+            "skipped": skipped,
+            "errors": errors,
+            "total": len(synced) + len(skipped),
+            "source_dir": str(src_path),
+            "dest_dir": str(dest_path),
+            "dry_run": dry_run,
+        }

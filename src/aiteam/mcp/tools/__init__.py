@@ -150,6 +150,8 @@ ADVANCED_TOOLS: list[str] = [
     # Settings
     "settings_get",
     "settings_set",
+    # Agent template management
+    "agent_template_sync",
 ]
 
 
