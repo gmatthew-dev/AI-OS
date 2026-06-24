@@ -10,6 +10,7 @@ from aiteam.mcp.tools import (
     channels,
     ecosystem,
     error_budget_tool,
+    external_agents,
     file_lock,
     git_ops,
     guardrails,
@@ -52,6 +53,7 @@ _MODULES = [
     watchdog,
     error_budget_tool,
     ecosystem,
+    external_agents,
 ]
 
 # ============================================================
@@ -152,6 +154,11 @@ ADVANCED_TOOLS: list[str] = [
     "settings_set",
     # Agent template management
     "agent_template_sync",
+    # External agent adapters
+    "external_agent_list",
+    "external_agent_delegate",
+    "external_agent_status",
+    "external_agent_register_defaults",
 ]
 
 
